@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق مباريات اليوم</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #f4f6f9; --white: #ffffff; --primary-blue: #3b82f6;
+            --text-dark: #1e293b; --text-muted: #64748b; --border-color: #e2e8f0;
+            --red-lock: #ef4444; --green-lock: #10b981; --gold-bell: #f59e0b;
+        }
+        body.dark-mode {
+            --bg-color: #0f172a; --white: #1e293b; --text-dark: #f8fafc;
+            --text-muted: #94a3b8; --border-color: #334155;
+        }
+        body.ltr-mode { direction: ltr; font-family: sans-serif; }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; transition: background-color 0.3s, color 0.3s, border-color 0.3s; }
+        body { background-color: #333; display: flex; justify-content: center; }
+        
+        .app-container {
+            width: 100%; max-width: 414px; background-color: var(--bg-color); min-height: 100vh;
+            position: relative; overflow-x: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.5); color: var(--text-dark);
+        }
+        header {
+            background-color: var(--white); padding: 15px 20px; display: flex; justify-content: space-between;
+            align-items: center; border-bottom: 1px solid var(--border-color);
+            position: sticky; top: 0; z-index: 100;
+        }
+        
+        .header-center { display: flex; flex-direction: column; align-items: center; }
+        #ui-title { font-weight: bold; font-size: 18px; }
+        #egypt-clock {
+            font-family: sans-serif; font-size: 13px; font-weight: bold; 
+            color: var(--primary-blue); direction: ltr; margin-top: 2px;
+        }
+
+        .header-icons { display: flex; gap: 10px; align-items: center; }
+        .action-icon { cursor: pointer; color: var(--text-dark); font-size: 18px; }
+
+        .nav-num-btn { 
+            background: var(--primary-blue); color: #fff; text-decoration: none; 
+            border-radius: 4px; padding: 2px 7px; display: inline-flex; 
+            align-items: center; justify-content: center; font-size: 13px; 
+            font-weight: bold; font-family: sans-serif; cursor: pointer; 
+        }
+        
+        .date-container {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 15px; background: var(--white); border-bottom: 1px solid var(--border-color);
+        }
+        .date-input {
+            background: var(--bg-color); border: 1px solid var(--border-color);
+            color: var(--text-dark); padding: 8px 12px; border-radius: 8px;
+            font-family: 'Cairo', sans-serif; font-weight: bold; outline: none;
+            text-align: center; cursor: pointer; flex: 1; margin: 0 10px;
+        }
+        .date-btn {
+            background: var(--primary-blue); color: #fff; border: none;
+            padding: 8px 15px; border-radius: 6px; cursor: pointer;
+            font-family: 'Cairo', sans-serif; font-weight: 600; font-size: 13px;
+        }
+        .date-btn:active { opacity: 0.8; transform: scale(0.95); }
+
+        #matches-list-view { padding: 0; }
+
+        .sofa-widget-container { background: var(--bg-color); }
+        .sofa-date-divider { 
+            background: var(--border-color); padding: 8px 15px; display: flex; 
+            justify-content: space-between; font-size: 12px; color: var(--text-dark); 
+            font-weight: bold; border-bottom: 1px solid var(--bg-color); opacity: 0.9;
+        }
+        .sofa-match-row { 
+            display: flex; padding: 15px; border-bottom: 1px solid var(--border-color); 
+            align-items: center; position: relative; background: var(--white); 
+            cursor: pointer; transition: background 0.2s;
+        }
+        .sofa-match-row:active { background: var(--bg-color); }
+        
+        .sofa-time-col { 
+            width: 75px; font-size: 11px; color: var(--text-muted); text-align: center; 
+            border-left: 1px solid var(--border-color); padding-left: 10px; margin-left: 10px; 
+            font-family: sans-serif; display: flex; flex-direction: column; align-items: center; gap: 3px;
+        }
+        body.ltr-mode .sofa-time-col { 
+            border-left: none; border-right: 1px solid var(--border-color); 
+            padding-left: 0; padding-right: 10px; margin-left: 0; margin-right: 10px; 
+        }
+        .sofa-status { font-weight: bold; font-size: 13px; }
+        
+        .sofa-teams-col { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+        .sofa-team { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-dark); font-weight: 700; }
+        .sofa-team img { width: 22px; height: 22px; border-radius: 50%; object-fit: contain; }
+        .sofa-team.loser { color: var(--text-muted); font-weight: 600; }
+        
+        .sofa-bg-icon { 
+            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); 
+            font-size: 60px; color: var(--text-dark); opacity: 0.03; z-index: 1; pointer-events: none;
+        }
+        
+        .sofa-score-col { 
+            display: flex; flex-direction: column; gap: 10px; font-size: 16px; 
+            font-weight: 900; color: var(--text-dark); text-align: center; z-index: 2; font-family: sans-serif;
+        }
+        .sofa-score-col .loser-score { color: var(--text-muted); font-weight: 600; }
+
+        .bell-icon { position: absolute; top: 10px; left: 10px; font-size: 14px; color: var(--text-muted); z-index: 10; }
+        body.ltr-mode .bell-icon { left: auto; right: 10px; }
+        .bell-icon.active { color: var(--gold-bell); }
+
+        .countdown-timer { font-size: 10px; font-weight: bold; color: var(--red-lock); font-family: sans-serif; direction: ltr; text-align: center; }
+
+        #match-details-view, #saved-texts-view, #meditation-view, #settings-view { display: none; background: var(--bg-color); min-height: 100vh; }
+        .hero-section { background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1000&auto=format&fit=crop') center/cover; color: white; padding: 40px 20px; text-align: center; }
+        .teams-banner { display: flex; justify-content: space-around; align-items: center; margin-top: 15px; }
+        .hero-team { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; }
+        .hero-team img { width: 60px; height: 60px; }
+        .vs-badge { font-size: 20px; font-weight: bold; color: var(--primary-blue); text-align: center; }
+        .details-tabs { display: flex; background: var(--white); border-bottom: 1px solid var(--border-color); }
+        .details-tab { flex: 1; text-align: center; padding: 15px 0; color: var(--text-muted); font-weight: 600; cursor: pointer; font-size: 13px; }
+        .details-tab.active { color: var(--primary-blue); border-bottom: 3px solid var(--primary-blue); }
+        .tab-content { display: none; padding: 15px; }
+        .tab-content.active { display: block; }
+        
+        #tab-channels { max-height: 60vh; overflow-y: auto; }
+        .channel-card { background: var(--white); border-radius: 10px; padding: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; border: 1px solid var(--border-color); }
+        .lock-icon { font-size: 20px; min-width: 20px; text-align: center; }
+        .lock-red { color: var(--red-lock); }
+        .lock-green { color: var(--green-lock); }
+        .channel-info { flex: 1; text-align: left; direction: ltr; }
+        .channel-name { font-weight: bold; font-size: 13px; }
+        .channel-freq { font-size: 11px; color: var(--text-muted); }
+        .quality-badge { font-size: 12px; font-weight: bold; color: var(--primary-blue); }
+        
+        .loading-msg { text-align: center; padding: 50px; color: var(--text-muted); font-weight: bold; }
+        .error-msg { text-align: center; padding: 30px; color: var(--red-lock); font-weight: bold; line-height: 1.6; }
+
+        .meditation-grid { display: grid; grid-template-columns: 1fr; gap: 15px; padding: 15px; }
+        .meditation-card { background: var(--white); border-radius: 10px; border: 1px solid var(--border-color); overflow: hidden; }
+        .meditation-card iframe { width: 100%; height: 200px; border: none; }
+        .meditation-title { padding: 10px; font-size: 14px; font-weight: bold; text-align: center; color: var(--text-dark); background: var(--white); }
+        
+        .settings-card { background: var(--white); padding: 20px; margin: 15px; border-radius: 12px; border: 1px solid var(--border-color); text-align: center; }
+        .theme-select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-dark); font-weight: bold; outline: none; margin-top: 10px; }
+        .audio-upload-btn { background: var(--green-lock); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 10px; width: 100%; display: block; text-align: center; text-decoration: none; }
+
+        /* تصميم التشكيل (SofaScore Style) */
+        #tab-lineups { padding: 0; background: var(--bg-color); }
+        .team-toggle-bar { display: flex; background: var(--white); border-bottom: 1px solid var(--border-color); padding: 10px; justify-content: center; gap: 15px; }
+        .team-toggle-btn { display: flex; align-items: center; gap: 8px; padding: 8px 20px; border-radius: 20px; background: var(--bg-color); color: var(--text-dark); border: 1px solid var(--border-color); font-weight: bold; cursor: pointer; transition: 0.3s; font-family: 'Cairo', sans-serif; font-size: 13px; }
+        .team-toggle-btn.active { background: var(--primary-blue); color: #fff; border-color: var(--primary-blue); }
+        .team-toggle-btn img { width: 18px; height: 18px; object-fit: contain; }
+
+        .pitch-wrapper {
+            background: #2b7a2b; position: relative; width: 100%; height: 420px;
+            background-image: linear-gradient(rgba(255,255,255,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px);
+            background-size: 25px 25px; border-bottom: 4px solid #fff;
+            display: flex; flex-direction: column; justify-content: space-between; padding: 20px 0; overflow: hidden;
+        }
+        .pitch-wrapper::before { content: ''; position: absolute; top: -50px; left: 50%; transform: translateX(-50%); width: 160px; height: 100px; border: 2px solid rgba(255,255,255,0.4); border-radius: 10px; }
+        .pitch-wrapper::after { content: ''; position: absolute; bottom: -50px; left: 50%; transform: translateX(-50%); width: 160px; height: 100px; border: 2px solid rgba(255,255,255,0.4); border-radius: 10px; }
+        .pitch-center-circle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 110px; height: 110px; border: 2px solid rgba(255,255,255,0.4); border-radius: 50%; }
+        .pitch-center-line { position: absolute; top: 50%; left: 0; width: 100%; height: 2px; background: rgba(255,255,255,0.4); transform: translateY(-50%); }
+
+        .pitch-row { display: flex; justify-content: space-around; width: 100%; z-index: 2; }
+        .pitch-player { display: flex; flex-direction: column; align-items: center; color: #fff; text-align: center; width: 65px; position: relative; }
+        .pitch-player-img-wrap { position: relative; width: 42px; height: 42px; border-radius: 50%; background: #fff; padding: 2px; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        .pitch-player-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #e2e8f0; }
+        .pitch-player-num { position: absolute; bottom: -5px; right: -5px; background: var(--primary-blue); color: #fff; font-size: 11px; font-weight: bold; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,0.5); z-index: 5; }
+        .pitch-player-name { margin-top: 8px; font-size: 11px; font-weight: 700; text-shadow: 1px 1px 3px rgba(0,0,0,0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70px; direction: ltr; }
+
+        .player-event-icon { position: absolute; font-size: 12px; z-index: 10; background: rgba(255,255,255,0.9); border-radius: 50%; padding: 1px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+        
+        .sofa-list-section { background: var(--white); border-top: 1px solid var(--border-color); }
+        .sofa-list-header { background: var(--bg-color); padding: 12px 15px; font-weight: bold; font-size: 14px; color: var(--text-dark); border-bottom: 1px solid var(--border-color); text-align: center; font-family: 'Cairo', sans-serif; }
+        
+        .sofa-list-item { display: flex; align-items: center; padding: 12px 15px; border-bottom: 1px solid var(--border-color); gap: 15px; position: relative; }
+        .sofa-list-img-box { position: relative; width: 45px; height: 45px; }
+        .sofa-list-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--bg-color); border: 1px solid var(--border-color); }
+        
+        .sofa-list-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+        .sofa-list-text-wrap { display: flex; align-items: center; gap: 8px; direction: ltr; }
+        .sofa-list-player-name { font-size: 14px; font-weight: 700; color: var(--text-dark); }
+        .sofa-list-player-num { font-size: 12px; color: var(--text-muted); font-weight: bold; }
+        
+        body:not(.ltr-mode) .sofa-list-info { align-items: flex-end; }
+        body.ltr-mode .sofa-list-info { align-items: flex-start; }
+
+        /* تصميم قسم الأحداث الجديد */
+        #tab-events { padding: 0; background: var(--bg-color); }
+        .event-row { display: flex; align-items: center; gap: 15px; padding: 15px; border-bottom: 1px solid var(--border-color); background: var(--white); }
+        .event-minute { font-weight: 900; color: var(--primary-blue); width: 40px; text-align: center; font-family: sans-serif; font-size: 15px; }
+        .event-icon { font-size: 18px; display: flex; justify-content: center; width: 30px; }
+        .event-details { flex: 1; line-height: 1.5; text-align: start; direction: ltr; }
+        .event-title { font-size: 14px; color: var(--text-dark); font-weight: bold; }
+        .event-subtitle { font-size: 12px; color: var(--text-muted); }
+        .event-team-logo { width: 30px; height: 30px; object-fit: contain; border-radius: 50%; background: var(--bg-color); padding: 2px; border: 1px solid var(--border-color); }
+    </style>
+
+    <!-- الأكواد الأصلية للـ Manifest والـ Service Worker مكررة كما طلبت -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#3b82f6">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('SW Registered'))
+            .catch(err => console.log('SW Failed', err));
+        });
+      }
+    </script>
+
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#b0828a">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('SW Registered'))
+            .catch(err => console.log('SW Failed', err));
+        });
+      }
+    </script>
+
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <link rel="manifest" href="./manifest.json?v=v1782206000773">
+    <meta name="theme-color" content="#7b7cb7">
+    <link rel="apple-touch-icon" href="./icon-192.png?v=v1782206000773">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js?v=v1782206000773')
+            .then(reg => console.log('SW Registered'))
+            .catch(err => console.log('SW Failed', err));
+        });
+      }
+    </script>
+</head>
+<body class="dark-mode">
+
+<div class="app-container">
+    <div id="matches-list-view">
+        <header>
+            <i class="fa-solid fa-bars action-icon" onclick="openView('saved-texts-view')" title="النصوص المحفوظة"></i>
+            <div class="header-center">
+                <span id="ui-title">المباريات</span>
+                <div id="egypt-clock">--:--:--</div>
+            </div>
+            <div class="header-icons">
+                <a href="https://mywebsite17.github.io/ALL-CH/" target="_blank" class="nav-num-btn">1</a>
+                <a href="https://mywebsite17.github.io/MY-TV/index.html?v=v1782033126795" target="_blank" class="nav-num-btn">2</a>
+                <a href="https://mywebsite17.github.io/OTV1/index.html?v=v1781619477526" target="_blank" class="nav-num-btn">3</a>
+                <i class="fa-solid fa-file-code action-icon" onclick="openAllHtmls()" title="فتح جميع ملفات HTML المحفوظة"></i>
+                <i class="fa-solid fa-link action-icon" onclick="openAllUrls()" title="فتح جميع الروابط المحفوظة"></i>
+                
+                <i class="fa-solid fa-headphones action-icon" onclick="openView('meditation-view')" title="موسيقى استرخاء"></i>
+                <i class="fa-solid fa-gear action-icon" onclick="openView('settings-view')" title="الإعدادات (رفع الملفات)"></i>
+                <i class="fa-solid fa-bell action-icon" style="color: var(--gold-bell);" onclick="testNotification()" title="تجربة الإشعارات"></i>
+                <i id="lang-toggle-btn" class="fa-solid fa-globe action-icon" onclick="toggleLanguage()"></i>
+                <i class="fa-solid fa-rotate-right action-icon" onclick="fetchMatches(false, true)"></i>
+            </div>
+        </header>
+
+        <div class="date-container">
+            <button class="date-btn" id="btn-next" onclick="changeDate(1)">التالي</button>
+            <input type="date" id="match-date" class="date-input" onchange="handleDateChange()">
+            <button class="date-btn" id="btn-prev" onclick="changeDate(-1)">السابق</button>
+        </div>
+
+        <div id="api-matches-container">
+            <div class="loading-msg">
+                <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 30px; margin-bottom: 15px; color: var(--primary-blue);"></i>
+                <br><span id="ui-loading">جاري جلب المباريات...</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="match-details-view">
+        <header>
+            <i id="back-icon" class="fa-solid fa-chevron-right action-icon" onclick="closeView()"></i>
+            <span id="ui-details-title">تفاصيل المباراة</span>
+            <div style="width: 20px;"></div>
+        </header>
+        <div class="hero-section">
+            <div class="teams-banner">
+                <div class="hero-team"><img id="team1-logo" src="" alt=""><span id="team1-name">---</span></div>
+                <div class="vs-badge" id="match-score-badge">VS</div>
+                <div class="hero-team"><img id="team2-logo" src="" alt=""><span id="team2-name">---</span></div>
+            </div>
+        </div>
+        <div class="details-tabs">
+            <div class="details-tab active" onclick="switchTab('channels')" id="ui-tab-channels">قنوات البث</div>
+            <div class="details-tab" onclick="switchTab('lineups')" id="ui-tab-lineups">التشكيل</div>
+            <div class="details-tab" onclick="switchTab('events')" id="ui-tab-events">الأحداث</div>
+            <div class="details-tab" onclick="switchTab('info')" id="ui-tab-info">المعلومات</div>
+        </div>
+        <div id="tab-channels" class="tab-content active"></div>
+        <div id="tab-lineups" class="tab-content">
+            <div id="lineups-container"></div>
+        </div>
+        <div id="tab-events" class="tab-content">
+            <div id="events-container"></div>
+        </div>
+        <div id="tab-info" class="tab-content">
+            <div style="background:var(--white); padding:15px; border-radius:10px; border:1px solid var(--border-color);">
+                <p id="match-league-info" style="margin-bottom:10px;"><b>البطولة:</b> ---</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="saved-texts-view">
+        <header>
+            <i id="saved-back-icon" class="fa-solid fa-chevron-right action-icon" onclick="closeView()"></i>
+            <span id="ui-saved-title">النصوص والأوامر</span>
+            <div style="width: 20px;"></div>
+        </header>
+        <div id="saved-texts-content" style="padding: 15px; padding-top: 5px;"></div>
+    </div>
+
+    <div id="meditation-view">
+        <header>
+            <i class="fa-solid fa-chevron-right action-icon" onclick="closeView()"></i>
+            <span id="ui-meditation-title">موسيقى الاسترخاء</span>
+            <div style="width: 20px;"></div>
+        </header>
+        <div class="meditation-grid" id="meditation-container"></div>
+    </div>
+
+    <div id="settings-view">
+        <header>
+            <i class="fa-solid fa-chevron-right action-icon" onclick="closeView()"></i>
+            <span id="ui-settings-title">الإعدادات</span>
+            <div style="width: 20px;"></div>
+        </header>
+
+        <div class="settings-card">
+            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-key"></i> إعدادات السيرفر (API)</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">تقدر تغير مفتاح السيرفر لو معاك الباسورد.</p>
+            <input type="password" id="api-pass-input" placeholder="كلمة المرور" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-dark); margin-bottom: 10px; outline: none; text-align: left; direction: ltr;">
+            <input type="text" id="api-key-input" placeholder="مفتاح API الجديد" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-dark); margin-bottom: 10px; outline: none; text-align: left; direction: ltr;">
+            <button class="audio-upload-btn" style="background:var(--primary-blue);" onclick="changeApiKey()">حفظ وتحديث المباريات 💾</button>
+        </div>
+
+        <div class="settings-card">
+            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-palette"></i> اختيار شكل التطبيق (30 ثيم)</h3>
+            <select class="theme-select" id="app-theme-selector" onchange="changeAppTheme(this.value)"></select>
+        </div>
+
+        <div class="settings-card">
+            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-music"></i> صوت الإشعارات</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">اختر ملف صوتي من جهازك ليتم تشغيله عند وصول إشعار المباراة.</p>
+            <input type="file" id="custom-audio-upload" accept="audio/*" style="display: none;" onchange="handleCustomAudio(event)">
+            <label for="custom-audio-upload" class="audio-upload-btn">اختيار ملف صوتي 🎵</label>
+            <audio id="custom-notification-player" style="display: none;"></audio>
+        </div>
+
+        <div class="settings-card">
+            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-file-code"></i> ملفات HTML المحفوظة بالسيرفر</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">ضيف كذا ملف، وكلهم هيفتحوا في صفحات خارجية من خلال الأيقونة اللي فوق.</p>
+            <input type="file" id="custom-html-upload" accept=".html,.htm" style="display: none;" onchange="handleHtmlFile(event)">
+            <label for="custom-html-upload" class="audio-upload-btn" style="background: var(--primary-blue); margin-bottom: 15px;">رفع ملف HTML جديد ☁️</label>
+            <div id="html-list-container"></div>
+        </div>
+
+        <div class="settings-card">
+            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-link"></i> روابط المواقع المحفوظة بالسيرفر</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">ضيف كذا رابط، وكلهم هيفتحوا مع بعض من الأيقونة اللي فوق.</p>
+            <input type="url" id="custom-url-input" placeholder="https://example.com" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-dark); text-align:left; direction:ltr; margin-bottom:10px; outline:none; font-family:sans-serif;">
+            <button class="audio-upload-btn" style="background: var(--gold-bell); width: 100%; margin-bottom: 15px;" onclick="saveCustomUrl()">إضافة رابط جديد 🔗</button>
+            <div id="url-list-container"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ==========================================
+    // إعدادات Firebase الخاصة بيك
+    // ==========================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyBtIkF-UhkeFa-cxutgJAQpR7K_IjKxloc",
+        authDomain: "spygame-337ee.firebaseapp.com",
+        databaseURL: "https://spygame-337ee-default-rtdb.firebaseio.com",
+        projectId: "spygame-337ee",
+        storageBucket: "spygame-337ee.firebasestorage.app"
+    };
+
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    const database = firebase.database();
+
+    window.serverHtmlList = {};
+    window.serverUrlList = {};
+
+    database.ref('external_pages').on('value', (snapshot) => {
+        const data = snapshot.val() || {};
+        window.serverHtmlList = data.html_list || {};
+        window.serverUrlList = data.url_list || {};
+        if (document.getElementById('settings-view').style.display === 'block') {
+            renderServerLists();
+        }
+    });
+
+    let API_KEY = localStorage.getItem('user_api_key') || '4c3ba5ea9a9a5eb943d2361bf872fdd8';
+
+    function changeApiKey() {
+        const pass = document.getElementById('api-pass-input').value;
+        const newKey = document.getElementById('api-key-input').value;
+        const secretArr = [35, 90, 77, 115, 100, 52, 50, 100, 42]; 
+        const correctPass = String.fromCharCode.apply(null, secretArr);
+        
+        if (pass === correctPass) {
+            if(newKey.trim() !== '') {
+                API_KEY = newKey.trim();
+                localStorage.setItem('user_api_key', API_KEY);
+                alert(isArabic ? "تم حفظ مفتاح API بنجاح!" : "API Key saved successfully!");
+                document.getElementById('api-pass-input').value = '';
+                document.getElementById('api-key-input').value = '';
+                fetchMatches(false, true); 
+            } else { alert(isArabic ? "من فضلك أدخل مفتاح صالح." : "Please enter a valid key."); }
+        } else { alert(isArabic ? "كلمة المرور خاطئة!" : "Incorrect password!"); }
+    }
+
+    const TOP_LEAGUES = [2, 3, 39, 140, 135, 78, 61, 233, 307, 1, 4, 5, 9, 10, 15, 17, 25, 29, 30, 31, 32, 33, 34];
+    
+    let cachedMatches = []; 
+    let isArabic = true; 
+    let currentDate = new Date(); 
+    let liveUpdateTimer = null; 
+    
+    let notifiedMatches = JSON.parse(localStorage.getItem('notifiedMatches') || '{}');
+    let customAudioBase64 = localStorage.getItem('customNotificationSound') || null;
+
+    if (customAudioBase64) {
+        document.getElementById('custom-notification-player').src = customAudioBase64;
+    }
+
+    const appThemes = [
+        { name: "الديفولت المظلم (الأساسي)", bg: "#0f172a", white: "#1e293b", primary: "#3b82f6", text: "#f8fafc", muted: "#94a3b8", border: "#334155" },
+        { name: "الديفولت الفاتح", bg: "#f4f6f9", white: "#ffffff", primary: "#3b82f6", text: "#1e293b", muted: "#64748b", border: "#e2e8f0" },
+        { name: "أحمر دموي (مظلم)", bg: "#1a0505", white: "#2e0f0f", primary: "#ef4444", text: "#fecaca", muted: "#fca5a5", border: "#451a1a" },
+        { name: "أخضر زمردي (مظلم)", bg: "#022c22", white: "#064e3b", primary: "#10b981", text: "#d1fae5", muted: "#a7f3d0", border: "#065f46" },
+        { name: "بنفسجي ملكي (مظلم)", bg: "#2e1065", white: "#4c1d95", primary: "#8b5cf6", text: "#ede9fe", muted: "#ddd6fe", border: "#5b21b6" },
+        { name: "ذهبي فاخر (مظلم)", bg: "#1c1917", white: "#292524", primary: "#f59e0b", text: "#fef3c7", muted: "#fde68a", border: "#44403c" },
+        { name: "رمادي داكن", bg: "#171717", white: "#262626", primary: "#a3a3a3", text: "#f5f5f5", muted: "#d4d4d4", border: "#404040" },
+        { name: "أزرق بحري (مظلم)", bg: "#082f49", white: "#0c4a6e", primary: "#0ea5e9", text: "#e0f2fe", muted: "#bae6fd", border: "#0369a1" },
+        { name: "برتقالي ناري (مظلم)", bg: "#431407", white: "#7c2d12", primary: "#f97316", text: "#ffedd5", muted: "#fed7aa", border: "#9a3412" },
+        { name: "وردي نيون (مظلم)", bg: "#500724", white: "#831843", primary: "#ec4899", text: "#fce7f3", muted: "#fbcfe8", border: "#9d174d" },
+        { name: "كافيه (فاتح)", bg: "#fefce8", white: "#fef9c3", primary: "#ca8a04", text: "#713f12", muted: "#a16207", border: "#fde047" },
+        { name: "نعناع (فاتح)", bg: "#f0fdf4", white: "#dcfce7", primary: "#22c55e", text: "#14532d", muted: "#166534", border: "#bbf7d0" },
+        { name: "سماوي نقي (فاتح)", bg: "#f0f9ff", white: "#e0f2fe", primary: "#0284c7", text: "#0c4a6e", muted: "#075985", border: "#bae6fd" },
+        { name: "لافندر (فاتح)", bg: "#faf5ff", white: "#f3e8ff", primary: "#9333ea", text: "#3b0764", muted: "#581c87", border: "#e9d5ff" },
+        { name: "خوخي (فاتح)", bg: "#fff7ed", white: "#ffedd5", primary: "#ea580c", text: "#7c2d12", muted: "#9a3412", border: "#fed7aa" },
+        { name: "أسود مطلق", bg: "#000000", white: "#111111", primary: "#ffffff", text: "#ffffff", muted: "#888888", border: "#333333" },
+        { name: "شفق قطبي", bg: "#0f172a", white: "#1e293b", primary: "#14b8a6", text: "#ccfbf1", muted: "#99f6e4", border: "#0d9488" },
+        { name: "كاكاو", bg: "#292524", white: "#44403c", primary: "#d97706", text: "#ffedd5", muted: "#fed7aa", border: "#57534e" },
+        { name: "أخضر جيشي", bg: "#1f2937", white: "#374151", primary: "#65a30d", text: "#ecfccb", muted: "#d9f99d", border: "#4b5563" },
+        { name: "أحمر كرزي", bg: "#2a0a18", white: "#4a152b", primary: "#e11d48", text: "#ffe4e6", muted: "#fecdd3", border: "#881337" },
+        { name: "فضي معدني", bg: "#cbd5e1", white: "#e2e8f0", primary: "#475569", text: "#0f172a", muted: "#334155", border: "#94a3b8" },
+        { name: "سيان ساطع", bg: "#083344", white: "#164e63", primary: "#06b6d4", text: "#cffafe", muted: "#a5f3fc", border: "#155e75" },
+        { name: "بطيخي", bg: "#fff1f2", white: "#ffe4e6", primary: "#f43f5e", text: "#881337", muted: "#9f1239", border: "#fecdd3" },
+        { name: "ليموني فاتح", bg: "#fefce8", white: "#fef08a", primary: "#eab308", text: "#713f12", muted: "#854d0e", border: "#fde047" },
+        { name: "طوبي (مظلم)", bg: "#3b0726", white: "#631336", primary: "#db2777", text: "#fce7f3", muted: "#fbcfe8", border: "#831843" },
+        { name: "زيتوني", bg: "#3f6212", white: "#4d7c0f", primary: "#84cc16", text: "#f7fee7", muted: "#ecfccb", border: "#3f6212" },
+        { name: "أزرق ليلي", bg: "#1e1b4b", white: "#312e81", primary: "#6366f1", text: "#e0e7ff", muted: "#c7d2fe", border: "#3730a3" },
+        { name: "تيل دافئ", bg: "#134e4a", white: "#115e59", primary: "#0d9488", text: "#ccfbf1", muted: "#99f6e4", border: "#0f766e" },
+        { name: "بني عتيق", bg: "#451a03", white: "#78350f", primary: "#d97706", text: "#fef3c7", muted: "#fde68a", border: "#92400e" },
+        { name: "وردي خافت", bg: "#fdf2f8", white: "#fce7f3", primary: "#db2777", text: "#831843", muted: "#9d174d", border: "#fbcfe8" }
+    ];
+
+    const meditationTracks = [
+        { title: "Lofi Hip Hop Radio 1", id: "jfKfPfyJRdk" }, { title: "Relaxing Piano Music", id: "lTrHQGF8FGs" },
+        { title: "Rain Sounds for Sleep", id: "mPZkdNFkNps" }, { title: "Deep Focus Ambient", id: "4xDzrJKXOOY" },
+        { title: "Japanese Garden Lofi", id: "5qap5aO4i9A" }, { title: "Space Ambient Music", id: "qHn2wLODPj4" },
+        { title: "Nature Sounds Birds", id: "eKFTSSKCzWA" }, { title: "Tibetan Healing Sounds", id: "tEjCEEEg3bE" },
+        { title: "Chillhop Radio", id: "5yx6BWlEVcU" }, { title: "Ocean Waves Crashing", id: "bn9F19Hi1Lk" },
+        { title: "Guitar Instrumental", id: "S_y8l3wE58o" }, { title: "Flute Meditation", id: "QOzz2I19mQc" },
+        { title: "Thunderstorm Sleep", id: "nDq6TstdEi8" }, { title: "Lofi Study Beats", id: "5y4x1zP05h8" },
+        { title: "Zen Garden Music", id: "k7t1kG5HmbI" }, { title: "Soft Piano & Rain", id: "8ma2g4d1JEU" },
+        { title: "Ambient Cinematic", id: "zO1gD_D5cO0" }, { title: "Forest Walk Sounds", id: "OdIJ2x3nxzQ" },
+        { title: "Binaural Beats Focus", id: "qYnA9wWFHLI" }, { title: "Cozy Cabin Fireplace", id: "L_LUpnjgPso" },
+        { title: "Harp Relaxation", id: "Y_zS_uH0vIM" }, { title: "Wind Chimes Calming", id: "wT5gQoZ0hQ8" },
+        { title: "Monk Chants Om", id: "5GSeWdjyr1c" }, { title: "Celtic Instrumental", id: "JiN_O_jT22o" },
+        { title: "Lullaby for Sleep", id: "fE7gXoQxR1w" }, { title: "Jazz Lounge Music", id: "neV3EPgvZ3g" },
+        { title: "Crickets Night Sounds", id: "uD2K3aL2_o0" }, { title: "Waterfall White Noise", id: "CSD1c0QzE0M" },
+        { title: "Native American Flute", id: "1tB6R3m5xZ0" }, { title: "Deep Sea Exploration", id: "X6wT259_s58" }
+    ];
+
+    const allMatchesChannels = [
+        { "name": "ON Time Sports 1", "freq": "Nilesat 7°W - 11861 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "ON Time Sports 2", "freq": "Nilesat 7°W - 11861 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "ON Time Sports 3", "freq": "Nilesat 7°W - 11861 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Abu Dhabi Sports 1", "freq": "Nilesat 7°W - 11411 H 30000", "status": "unlocked", "quality": "HD" },
+        { "name": "Abu Dhabi Sports 2", "freq": "Nilesat 7°W - 11411 H 30000", "status": "unlocked", "quality": "HD" },
+        { "name": "Dubai Sports 1", "freq": "Nilesat 7°W - 11785 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Dubai Sports 2", "freq": "Nilesat 7°W - 11785 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Alkass One", "freq": "Nilesat 7°W - 11919 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Alkass Two", "freq": "Nilesat 7°W - 11919 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "KSA Sports 1", "freq": "Nilesat 7°W - 12284 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "KSA Sports 2", "freq": "Nilesat 7°W - 12284 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Sharjah Sports", "freq": "Nilesat 7°W - 11012 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Al Iraqiya Sports", "freq": "Nilesat 7°W - 12563 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Arryadia (Morocco)", "freq": "Nilesat 7°W - 11476 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Programme National", "freq": "Nilesat 7°W - 11680 H 27500", "status": "locked", "quality": "HD" }, 
+        { "name": "beIN SPORTS 1", "freq": "Nilesat 7°W - 11013 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS 2", "freq": "Nilesat 7°W - 11054 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS 3", "freq": "Nilesat 7°W - 11013 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS 4", "freq": "Nilesat 7°W - 11054 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS 5", "freq": "Nilesat 7°W - 11013 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS 6", "freq": "Nilesat 7°W - 11054 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS AFC", "freq": "Nilesat 7°W - 12245 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC 1 HD", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC 2 HD", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC 3 HD", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC 4 HD", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC 5 HD", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC EXTRA 1", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SSC EXTRA 2", "freq": "Badr 26°E - 12418 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "Canal+ Sport", "freq": "Hotbird 13°E - 11278 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "Eleven Sports 1", "freq": "Hotbird 13°E - 11488 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "Polsat Sport Premium 1", "freq": "Hotbird 13°E - 11117 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "DAZN 1 Bar", "freq": "Astra 19.2°E - 11171 H 22000", "status": "locked", "quality": "HD" },
+        { "name": "Movistar Liga de Campeones", "freq": "Astra 19.2°E - 10979 V 22000", "status": "locked", "quality": "HD" },
+        { "name": "Sport 1 (Amos)", "freq": "Amos 4°W - 10972 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "Sport 2 (Amos)", "freq": "Amos 4°W - 10972 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "Sport 3 (Amos)", "freq": "Amos 4°W - 10972 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "Sport 4 (Amos)", "freq": "Amos 4°W - 10972 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "TRT 1 Turkey", "freq": "Türksat 42°E - 11794 V 30000", "status": "unlocked", "quality": "HD" },
+        { "name": "Das Erste Germany", "freq": "Astra 19.2°E - 11494 H 22000", "status": "unlocked", "quality": "HD" },
+        { "name": "M6 France", "freq": "Eutelsat 5°W - 12732 V 29500", "status": "unlocked", "quality": "HD" },
+        { "name": "M6 Suisse", "freq": "Eutelsat 9°E - 12034 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Ictimai TV Azerbaijan", "freq": "AzerSpace 46°E - 11175 H 30000", "status": "unlocked", "quality": "HD" },
+        { "name": "Varzish Tajikistan", "freq": "Yahsat 52.5°E - 11785 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Football Tajikistan", "freq": "Yahsat 52.5°E - 11785 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "IRIB TV3 Iran", "freq": "Badr 26°E - 11881 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "ERT 2 Sport Greece", "freq": "Hellassat 39°E - 12242 H 13380", "status": "unlocked", "quality": "HD" },
+        { "name": "Sigma TV Cyprus", "freq": "Hellassat 39°E - 11760 H 16515", "status": "unlocked", "quality": "HD" },
+        { "name": "Rustavi 2 Georgia", "freq": "AzerSpace 46°E - 11095 H 30000", "status": "unlocked", "quality": "HD" },
+        { "name": "BNT 1 Bulgaria", "freq": "Eutelsat 16°E - 12537 V 13910", "status": "unlocked", "quality": "SD" },
+        { "name": "BNT 3 Bulgaria", "freq": "Eutelsat 16°E - 12537 V 13910", "status": "unlocked", "quality": "SD" },
+        { "name": "ATN TV Afghanistan", "freq": "Yahsat 52.5°E - 11938 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Arezo TV Afghanistan", "freq": "Yahsat 52.5°E - 12015 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Persiana Sports 1 Iran", "freq": "TurkmenÄlem 52°E - 11420 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Meraj TV Afghanistan", "freq": "TurkmenÄlem 52°E - 11221 V 27500", "status": "unlocked", "quality": "SD" },
+        { "name": "Solh Sport Afghanistan", "freq": "TurkmenÄlem 52°E - 10845 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "GEM Sports Iran", "freq": "Yahsat 52.5°E - 12035 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "AF Sports Afghanistan", "freq": "Yahsat 52.5°E - 11938 H 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Grand Sport", "freq": "Yahsat 52.5°E - 11958 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Türkmenistan Sport", "freq": "TurkmenÄlem 52°E - 12303 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "Hagerie TV Ethiopia", "freq": "NSS 57°E - 11105 H 45000", "status": "unlocked", "quality": "SD" },
+        { "name": "beIN SPORTS MAX 2 Qatar", "freq": "Nilesat 7°W - 12604 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 2 Qatar", "freq": "Badr 26°E - 10810 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 4 Qatar", "freq": "Nilesat 7°W - 11013 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 4 Qatar", "freq": "Badr 26°E - 10850 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS 1 France", "freq": "Astra 19.2°E - 12168 V 29700", "status": "locked", "quality": "HD" },
+        { "name": "M6 France", "freq": "Astra 19.2°E - 12168 V 29700", "status": "locked", "quality": "HD" },
+        { "name": "M6 France", "freq": "Hotbird 13°E - 10892 H 27500", "status": "locked", "quality": "SD" },
+        { "name": "M6 France", "freq": "Eutelsat 5°W - 11554 V 29950", "status": "locked", "quality": "4K" },
+        { "name": "DAZN Mundial 1 Spain", "freq": "Astra 19.2°E - 10906 V 22000", "status": "locked", "quality": "HD" },
+        { "name": "ORF eins Austria", "freq": "Astra 19.2°E - 11303 H 22000", "status": "locked", "quality": "HD" },
+        { "name": "RTE 2 Ireland", "freq": "Astra 28.2°E - 12363 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "SuperSport MaXimo 1 Africa", "freq": "Eutelsat 36°E - 12169 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "SuperSport Grandstand Africa", "freq": "Eutelsat 36°E - 12341 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "TVP 1 Poland", "freq": "Hotbird 13°E - 11449 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "ZDF", "freq": "Hotbird 13°E - 10971 H 29700", "status": "locked", "quality": "HD" },
+        { "name": "RSI La 2 Switzerland", "freq": "Hotbird 13°E - 10971 H 29700", "status": "locked", "quality": "HD" },
+        { "name": "ERT 2 Sport Greece", "freq": "Hotbird 13°E - 12169 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "TV Klan Albania", "freq": "Eutelsat 16°E - 10804 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "Klan Sport 1 Albania", "freq": "Eutelsat 16°E - 10845 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "RTK 1 Kosovo", "freq": "Eutelsat 16°E - 10762 H 30000", "status": "locked", "quality": "SD" },
+        { "name": "RTBF Tipik Belgium", "freq": "Hotbird 13°E - 11411 H 27500", "status": "locked", "quality": "SD" },
+        { "name": "HRT 2 Croatia", "freq": "Eutelsat 16°E - 11596 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "Arena 1 Premium Serbia", "freq": "Eutelsat 16°E - 11366 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "Arena Sport 1 Bosnia", "freq": "Eutelsat 16°E - 11678 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "Arena Sport 1 Slovenia", "freq": "Eutelsat 16°E - 11677 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "TV Slovenia 2", "freq": "Eutelsat 16°E - 11471 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "BNT 1 Bulgaria", "freq": "BulgariaSat 1.9°E - 12341 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "BNT 1 Bulgaria", "freq": "Hotbird 13°E - 12673 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "BNT 3 Bulgaria", "freq": "BulgariaSat 1.9°E - 12341 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "BNT 3 Bulgaria", "freq": "Hotbird 13°E - 12673 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "CT Sport Czech", "freq": "Thor 0.8°W - 12456 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "M4 Sport Hungary", "freq": "Thor 0.8°W - 12149 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "M4 Sport Hungary", "freq": "Eutelsat 9°E - 11958 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "Antena 1 Romania", "freq": "Thor 0.8°W - 12111 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "Antena 1 Romania", "freq": "Hellassat 39°E - 12328 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "RTVS Sport Slovakia", "freq": "Thor 0.8°W - 11747 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "RTVS Sport Slovakia", "freq": "Eutelsat 16°E - 11094 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "TVCG 1 Montenegro", "freq": "Eutelsat 16°E - 11554 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "YLE TV 2 Finland", "freq": "Thor 0.8°W - 12476 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "SVT 1 Sweden", "freq": "Thor 0.8°W - 11216 V 25000", "status": "locked", "quality": "HD" },
+        { "name": "Zor TV Uzbekistan", "freq": "TurkmenÄlem 52°E - 10887 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "QazSport Kazakhstan", "freq": "KazSat 58.5°E - 10846 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "TV Kazakhstan", "freq": "KazSat 58.5°E - 10846 H 30000", "status": "locked", "quality": "HD" },
+        { "name": "MATCH! TV Russia", "freq": "Express 80°E - 11044 V 45000", "status": "locked", "quality": "HD" },
+        { "name": "MATCH! Premier Russia", "freq": "Express 80°E - 10981 V 45000", "status": "locked", "quality": "SD" },
+        { "name": "MATCH! Futbol 1 Russia", "freq": "Express 80°E - 11044 V 45000", "status": "locked", "quality": "SD" },
+        { "name": "SPORT 1", "freq": "Amos 4°W - 11259 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "KAN 11", "freq": "Amos 4°W - 11259 V 30000", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS Qatar", "freq": "Nilesat 7°W - 12245 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "beIN SPORTS Qatar", "freq": "Badr 26°E - 10850 V 27500", "status": "unlocked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 1 Qatar", "freq": "Nilesat 7°W - 11013 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 1 Qatar", "freq": "Badr 26°E - 10850 V 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 3 Qatar", "freq": "Nilesat 7°W - 12245 H 27500", "status": "locked", "quality": "HD" },
+        { "name": "beIN SPORTS MAX 3 Qatar", "freq": "Badr 26°E - 10850 H 27500", "status": "locked", "quality": "HD" }
+    ];
+
+    const dictionary = {
+        "UEFA Champions League": "دوري أبطال أوروبا", "UEFA Europa League": "الدوري الأوروبي",
+        "Premier League": "الدوري الإنجليزي", "La Liga": "الدوري الإسباني",
+        "Serie A": "الدوري الإيطالي", "Bundesliga": "الدوري الألماني", "Ligue 1": "الدوري الفرنسي",
+        "World Cup": "كأس العالم", "Euro Championship": "أمم أوروبا", "Friendlies": "مباريات دولية ودية",
+        "Egypt": "مصر", "Morocco": "المغرب", "Algeria": "الجزائر", "Tunisia": "تونس",
+        "Zamalek": "الزمالك", "Al Ahly": "الأهلي", "Liverpool": "ليفربول", "Manchester City": "مانشستر سيتي",
+        "Real Madrid": "ريال مدريد", "Barcelona": "برشلونة"
+    };
+
+    function t(text) { return (!isArabic) ? text : (dictionary[text] || text); }
+
+    const uiTexts = {
+        ar: { title: "المباريات", loading: "جاري جلب المباريات...", details: "تفاصيل المباراة", channels: "قنوات البث", info: "المعلومات", lineups: "التشكيل", events: "الأحداث", noLineups: "التشكيل غير متوفر حالياً.", coach: "المدرب", substitutes: "البدلاء (الاحتياط)", startingXI: "التشكيل الأساسي", noMatches: "لا توجد مباريات في هذا اليوم.", next: "التالي", prev: "السابق", live: "مباشر الآن", finished: "انتهت", starting: "تبدأ الآن", savedTitle: "النصوص والأوامر", sysCommands: "أوامر النظام", winAct: "تفعيل الويندوز", addNew: "إضافة نص جديد", placeholder: "اكتب النص هنا...", saveBtn: "حفظ", savedList: "النصوص المحفوظة", noCustomTexts: "لا توجد نصوص.", copyBtn: "نسخ", deleteBtn: "حذف" },
+        en: { title: "Matches", loading: "Fetching Matches...", details: "Match Details", channels: "Channels", info: "Info", lineups: "Lineups", events: "Events", noLineups: "Lineups not available yet.", coach: "Coach", substitutes: "Substitutes", startingXI: "Starting XI", noMatches: "No matches on this day.", next: "Next", prev: "Prev", live: "LIVE NOW", finished: "Finished", starting: "Starting...", savedTitle: "Texts", sysCommands: "System Commands", winAct: "Win Activation", addNew: "Add Text", placeholder: "Type here...", saveBtn: "Save", savedList: "Saved Texts", noCustomTexts: "No texts.", copyBtn: "Copy", deleteBtn: "Delete" }
+    };
+
+    function requestNotificationPermission() {
+        if (!("Notification" in window)) {
+            alert(isArabic ? "متصفحك لا يدعم الإشعارات." : "Your browser doesn't support notifications.");
+            return false;
+        }
+        if (Notification.permission !== "granted") {
+            Notification.requestPermission();
+        }
+        return Notification.permission === "granted";
+    }
+
+    function playNotificationSound() {
+        const player = document.getElementById('custom-notification-player');
+        if (player.src && player.src !== window.location.href) {
+            player.play().catch(e => console.log("Audio play blocked", e));
+        }
+    }
+
+    function testNotification() {
+        playNotificationSound();
+        if (Notification.permission === "granted") {
+            new Notification(isArabic ? "تطبيق المباريات" : "Matches App", {
+                body: isArabic ? "الإشعارات تعمل بنجاح!" : "Notifications are working successfully!",
+                icon: "./icon-192.png" 
+            });
+        } else if (Notification.permission !== "denied") {
+            Notification.requestPermission().then(permission => {
+                if (permission === "granted") { testNotification(); } 
+                else { alert(isArabic ? "يجب السماح بالإشعارات من إعدادات المتصفح." : "Please allow notifications in browser settings."); }
+            });
+        }
+    }
+
+    function toggleMatchNotification(event, matchId, matchTitle) {
+        event.stopPropagation(); 
+        requestNotificationPermission();
+        const bellIcon = event.currentTarget;
+        const isCurrentlyActive = bellIcon.classList.contains('active');
+
+        if (isCurrentlyActive) {
+            bellIcon.classList.remove('active');
+            delete notifiedMatches[matchId];
+            alert(isArabic ? "تم إلغاء التنبيه." : "Alert cancelled.");
+        } else {
+            bellIcon.classList.add('active');
+            notifiedMatches[matchId] = { title: matchTitle, hasNotified: false };
+            alert(isArabic ? "سيتم تنبيهك قبل المباراة بـ 15 دقيقة." : "You will be notified 15 mins before kick-off.");
+        }
+        localStorage.setItem('notifiedMatches', JSON.stringify(notifiedMatches));
+    }
+
+    function updateCountdowns() {
+        const timers = document.querySelectorAll('.countdown-timer');
+        const now = new Date().getTime();
+        const lang = isArabic ? 'ar' : 'en';
+
+        timers.forEach(el => {
+            const matchTime = new Date(el.dataset.utc).getTime();
+            const status = el.dataset.status;
+            const matchId = el.dataset.id; 
+
+            if (['FT', 'AET', 'PEN', 'CANC'].includes(status) || ['1H', '2H', 'HT', 'LIVE', 'ET', 'P'].includes(status)) {
+                el.innerText = '';
+                return;
+            }
+
+            const diff = matchTime - now;
+            if (diff > 0) {
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+                
+                const h = hours < 10 ? '0' + hours : hours;
+                const m = minutes < 10 ? '0' + minutes : minutes;
+                const s = seconds < 10 ? '0' + seconds : seconds;
+                
+                el.innerText = `${h}:${m}:${s}`;
+
+                if (diff <= 15 * 60 * 1000 && diff > 14 * 60 * 1000) {
+                    if (notifiedMatches[matchId] && !notifiedMatches[matchId].hasNotified) {
+                        playNotificationSound();
+                        if (Notification.permission === "granted") {
+                            new Notification(isArabic ? "مباراة هامة ستبدأ قريباً!" : "Match starting soon!", {
+                                body: notifiedMatches[matchId].title,
+                                icon: "./icon-192.png"
+                            });
+                        }
+                        notifiedMatches[matchId].hasNotified = true;
+                        localStorage.setItem('notifiedMatches', JSON.stringify(notifiedMatches));
+                    }
+                }
+            } else {
+                el.innerText = uiTexts[lang].starting;
+            }
+        });
+    }
+    setInterval(updateCountdowns, 1000);
+
+    function renderMatches(matches) {
+        const container = document.getElementById('api-matches-container');
+        let finalHTML = '<div class="sofa-widget-container">';
+        const leagues = {};
+
+        matches.forEach(m => {
+            const leagueName = t(m.league.name);
+            if (!leagues[leagueName]) leagues[leagueName] = [];
+            leagues[leagueName].push(m);
+        });
+
+        for (const leagueName in leagues) {
+            let leagueHtml = `
+            <div class="sofa-date-divider">
+                <span>${leagueName}</span>
+                <span>${leagues[leagueName].length} ${isArabic ? 'مباريات' : 'events'}</span>
+            </div>`;
+            
+            leagues[leagueName].forEach(m => {
+                const matchId = m.fixture.id;
+                const homeName = t(m.teams.home.name);
+                const awayName = t(m.teams.away.name);
+                const statusShort = m.fixture.status.short;
+                const elapsedMinute = m.fixture.status.elapsed;
+                const homeGoals = m.goals.home !== null ? m.goals.home : '-';
+                const awayGoals = m.goals.away !== null ? m.goals.away : '-';
+                const matchTitleStr = `${homeName} vs ${awayName}`;
+                
+                const isBellActive = notifiedMatches[matchId] ? 'active' : '';
+                const isLive = ['1H', '2H', 'HT', 'LIVE', 'ET', 'P'].includes(statusShort);
+                const isFinished = ['FT', 'AET', 'PEN'].includes(statusShort);
+                
+                let homeScoreClass = (isFinished && m.goals.home < m.goals.away) ? 'loser-score' : '';
+                let awayScoreClass = (isFinished && m.goals.away < m.goals.home) ? 'loser-score' : '';
+                let homeTeamClass = homeScoreClass ? 'loser' : '';
+                let awayTeamClass = awayScoreClass ? 'loser' : '';
+
+                let statusText = statusShort;
+                if(isLive && elapsedMinute) {
+                    statusText = `<span style="color:var(--green-lock); animation: blink 1.5s infinite;">${elapsedMinute}'</span>`;
+                } else if(!isFinished && !isLive) {
+                    statusText = '-';
+                }
+
+                // تمرير النتيجة والأهداف مع إزالة العلامات الخاصة لضمان عدم حدوث خطأ
+                leagueHtml += `
+                    <div class="sofa-match-row" onclick="openMatchDetails('${matchId}', '${homeName.replace(/'/g, "\\'")}', '${awayName.replace(/'/g, "\\'")}', '${m.teams.home.logo}', '${m.teams.away.logo}', '${leagueName.replace(/'/g, "\\'")}', '${homeGoals}', '${awayGoals}', '${statusShort}')">
+                        <i class="fa-solid fa-bell bell-icon ${isBellActive}" onclick="toggleMatchNotification(event, '${matchId}', '${matchTitleStr.replace(/'/g, "\\'")}')"></i>
+                        <div class="sofa-time-col">
+                            <div class="match-time" data-utc="${m.fixture.date}">--:--</div>
+                            <div class="sofa-status">${statusText}</div>
+                            <div class="countdown-timer" data-utc="${m.fixture.date}" data-status="${statusShort}" data-id="${matchId}"></div>
+                        </div>
+                        <div class="sofa-teams-col">
+                            <div class="sofa-team ${homeTeamClass}"><img src="${m.teams.home.logo}"> ${homeName}</div>
+                            <div class="sofa-team ${awayTeamClass}"><img src="${m.teams.away.logo}"> ${awayName}</div>
+                        </div>
+                        <i class="fa-regular fa-futbol sofa-bg-icon"></i>
+                        <div class="sofa-score-col">
+                            <div class="${homeScoreClass}">${homeGoals}</div>
+                            <div class="${awayScoreClass}">${awayGoals}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            finalHTML += leagueHtml;
+        }
+        
+        finalHTML += '</div>';
+        container.innerHTML = finalHTML;
+        formatLocalTime();
+        updateCountdowns(); 
+    }
+
+    function updateEgyptClock() { 
+        const clockEl = document.getElementById('egypt-clock'); 
+        if(clockEl) { 
+            const now = new Date(); 
+            const options = { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }; 
+            clockEl.innerText = now.toLocaleTimeString('en-US', options); 
+        } 
+    }
+    setInterval(updateEgyptClock, 1000);
+    
+    function updateUI() { 
+        const lang = isArabic ? 'ar' : 'en'; 
+        document.getElementById('ui-title').innerText = uiTexts[lang].title; 
+        document.getElementById('ui-details-title').innerText = uiTexts[lang].details; 
+        document.getElementById('ui-tab-channels').innerText = uiTexts[lang].channels; 
+        document.getElementById('ui-tab-lineups').innerText = uiTexts[lang].lineups;
+        document.getElementById('ui-tab-events').innerText = uiTexts[lang].events; 
+        document.getElementById('ui-tab-info').innerText = uiTexts[lang].info; 
+        document.getElementById('btn-next').innerText = uiTexts[lang].next; 
+        document.getElementById('btn-prev').innerText = uiTexts[lang].prev; 
+        const langIcon = document.getElementById('lang-toggle-btn'); 
+
+        if(isArabic) { 
+            document.body.classList.remove('ltr-mode'); document.body.setAttribute('dir', 'rtl'); 
+            document.getElementById('back-icon').classList.replace('fa-chevron-left', 'fa-chevron-right'); 
+            document.getElementById('saved-back-icon').classList.replace('fa-chevron-left', 'fa-chevron-right'); 
+            langIcon.style.color = 'var(--text-dark)'; 
+        } else { 
+            document.body.classList.add('ltr-mode'); document.body.setAttribute('dir', 'ltr'); 
+            document.getElementById('back-icon').classList.replace('fa-chevron-right', 'fa-chevron-left'); 
+            document.getElementById('saved-back-icon').classList.replace('fa-chevron-right', 'fa-chevron-left'); 
+            langIcon.style.color = 'var(--primary-blue)'; 
+        } 
+        if(cachedMatches.length > 0) renderMatches(cachedMatches); 
+        if(document.getElementById('saved-texts-view').style.display === 'block') { renderSavedTextsContent(); } 
+    }
+    
+    function toggleLanguage() { isArabic = !isArabic; localStorage.setItem('lang', isArabic ? 'ar' : 'en'); updateUI(); }
+    function getFormattedDate(dateObj) { const y = dateObj.getFullYear(); const m = String(dateObj.getMonth() + 1).padStart(2, '0'); const d = String(dateObj.getDate()).padStart(2, '0'); return `${y}-${m}-${d}`; }
+    function initDatePicker() { document.getElementById('match-date').value = getFormattedDate(currentDate); }
+    function handleDateChange() { const inputVal = document.getElementById('match-date').value; if(inputVal) { currentDate = new Date(inputVal); fetchMatches(); } }
+    function changeDate(daysOffset) { currentDate.setDate(currentDate.getDate() + daysOffset); document.getElementById('match-date').value = getFormattedDate(currentDate); fetchMatches(); }
+    
+    function startLiveUpdateTimer() {
+        if (liveUpdateTimer) clearInterval(liveUpdateTimer);
+        
+        const hasLiveMatches = cachedMatches.some(m => 
+            ['1H', '2H', 'HT', 'LIVE', 'ET', 'P'].includes(m.fixture.status.short)
+        );
+        
+        const interval = hasLiveMatches ? 120000 : 900000;
+        
+        liveUpdateTimer = setInterval(() => {
+            const inputVal = document.getElementById('match-date').value;
+            if(inputVal === getFormattedDate(new Date())) {
+                fetchMatches(true);
+            }
+        }, interval);
+    }
+
+    async function fetchMatches(silent = false, force = false) {
+        const container = document.getElementById('api-matches-container');
+        const lang = isArabic ? 'ar' : 'en';
+        const selectedDateStr = getFormattedDate(currentDate);
+        
+        const cacheKey = `matches_${selectedDateStr}`;
+        const cachedData = localStorage.getItem(cacheKey);
+        const cacheTime = localStorage.getItem(`${cacheKey}_time`);
+        const now = new Date().getTime();
+        
+        const hasLiveMatches = cachedMatches.some(m => ['1H', '2H', 'HT', 'LIVE', 'ET', 'P'].includes(m.fixture.status.short));
+        const cacheDuration = hasLiveMatches ? 120000 : 600000; 
+        
+        if (!force && cachedData && cacheTime && (now - cacheTime < cacheDuration)) {
+            processMatchesData(JSON.parse(cachedData));
+            return;
+        }
+
+        if (!silent) {
+            container.innerHTML = `<div class="loading-msg"><i class="fa-solid fa-circle-notch fa-spin" style="font-size: 30px; margin-bottom: 15px; color: var(--primary-blue);"></i><br><span id="ui-loading">${uiTexts[lang].loading}</span></div>`;
+        }
+        
+        const url = `https://v3.football.api-sports.io/fixtures?date=${selectedDateStr}`;
+        try {
+            const response = await fetch(url, { method: 'GET', headers: { 'x-apisports-key': API_KEY, 'x-rapidapi-host': 'v3.football.api-sports.io' } });
+            const data = await response.json();
+            
+            if (data.errors && Object.keys(data.errors).length > 0) { 
+                if (!silent) {
+                    const errorMsg = Object.values(data.errors)[0]; 
+                    container.innerHTML = `<div class="error-msg"><i class="fa-solid fa-triangle-exclamation" style="font-size:30px; margin-bottom:10px;"></i><br>رسالة من السيرفر:<br>${errorMsg}</div>`; 
+                }
+                return; 
+            }
+            if (data.response) {
+                localStorage.setItem(cacheKey, JSON.stringify(data.response));
+                localStorage.setItem(`${cacheKey}_time`, now);
+                processMatchesData(data.response);
+            }
+        } catch (error) { 
+            if(!silent) container.innerHTML = '<div class="error-msg">حدث خطأ في الاتصال. تأكد من الإنترنت.</div>'; 
+        }
+    }
+
+    function processMatchesData(matchesResponse) {
+        let filteredMatches = matchesResponse.filter(m => TOP_LEAGUES.includes(m.league.id));
+        if (filteredMatches.length === 0 && matchesResponse.length > 0) { 
+            cachedMatches = matchesResponse; 
+        } else { 
+            cachedMatches = filteredMatches; 
+        }
+        
+        if (cachedMatches.length > 0) { 
+            renderMatches(cachedMatches); 
+        } else { 
+            document.getElementById('api-matches-container').innerHTML = `<div class="loading-msg">لا توجد مباريات هامة اليوم.</div>`;
+        }
+        
+        startLiveUpdateTimer();
+    }
+    
+    function formatLocalTime() { 
+        document.querySelectorAll('.match-time').forEach(el => { 
+            const date = new Date(el.dataset.utc); 
+            el.innerText = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase(); 
+        }); 
+    }
+    
+    function openMatchDetails(matchId, t1, t2, l1, l2, league, hg, ag, status) { 
+        document.getElementById('matches-list-view').style.display = 'none'; 
+        document.getElementById('match-details-view').style.display = 'block'; 
+        document.getElementById('team1-name').innerText = t1; 
+        document.getElementById('team2-name').innerText = t2; 
+        document.getElementById('team1-logo').src = l1; 
+        document.getElementById('team2-logo').src = l2; 
+        const lgLabel = isArabic ? "البطولة:" : "League:"; 
+        document.getElementById('match-league-info').innerHTML = `<b>${lgLabel}</b> ${league}`; 
+        
+        let vsBadge = document.getElementById('match-score-badge');
+        if (hg !== '-' && ag !== '-') {
+            vsBadge.innerHTML = `${hg} - ${ag}`;
+            if (['1H','2H','HT','LIVE','ET','P'].includes(status)) {
+                vsBadge.innerHTML += `<div style="font-size:12px; color:var(--green-lock); margin-top:5px; animation: blink 1.5s infinite;">${isArabic?'مباشر':'LIVE'}</div>`;
+            } else if (['FT','AET','PEN'].includes(status)) {
+                vsBadge.innerHTML += `<div style="font-size:12px; color:var(--text-muted); margin-top:5px;">${isArabic?'انتهت':'Finished'}</div>`;
+            }
+        } else {
+            vsBadge.innerHTML = 'VS';
+        }
+
+        const channelsBox = document.getElementById('tab-channels');
+        channelsBox.innerHTML = '';
+        allMatchesChannels.forEach(ch => {
+            const isLocked = ch.status === 'locked';
+            channelsBox.innerHTML += `
+                <div class="channel-card">
+                    <i class="fa-solid ${isLocked ? 'fa-lock lock-red' : 'fa-lock-open lock-green'} lock-icon"></i>
+                    <div class="channel-info">
+                        <div class="channel-name">${ch.name}</div>
+                        <div class="channel-freq">${ch.freq}</div>
+                    </div>
+                    <div class="quality-badge">${ch.quality}</div>
+                </div>
+            `;
+        });
+
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.details-tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('tab-channels').classList.add('active');
+        document.getElementById('ui-tab-channels').classList.add('active');
+
+        fetchLineups(matchId);
+    }
+
+    function renderEventsView(events) {
+        const container = document.getElementById('events-container');
+        let html = '';
+        
+        if (!events || events.length === 0) {
+            container.innerHTML = `<div style="padding:15px; text-align:center; color:var(--text-muted); font-weight:bold;">${isArabic ? 'لا توجد أحداث حتى الآن.' : 'No events yet.'}</div>`;
+            return;
+        }
+
+        events.forEach(ev => {
+            if (ev.type === 'Goal' || (ev.type === 'Card' && ev.detail.includes('Red'))) {
+                let icon = '';
+                let title = '';
+                let desc = '';
+                
+                if (ev.type === 'Goal') {
+                    icon = '<i class="fa-solid fa-futbol" style="color:var(--text-dark);"></i>';
+                    title = isArabic ? `هدف لـ ${ev.team.name}` : `Goal for ${ev.team.name}`;
+                    desc = isArabic ? `اللاعب: <b>${ev.player.name}</b>` : `Player: <b>${ev.player.name}</b>`;
+                    if (ev.assist && ev.assist.name) {
+                        desc += isArabic ? `<br><span style="font-size:11px; color:var(--text-muted);">أسيست: ${ev.assist.name}</span>` : `<br><span style="font-size:11px; color:var(--text-muted);">Assist: ${ev.assist.name}</span>`;
+                    }
+                    if (ev.detail === 'Penalty') desc += isArabic ? ' (ضربة جزاء)' : ' (Penalty)';
+                    if (ev.detail === 'Own Goal') desc += isArabic ? ' (هدف في مرماه)' : ' (Own Goal)';
+                } else if (ev.type === 'Card' && ev.detail.includes('Red')) {
+                    icon = '<div style="width:14px; height:18px; background:var(--red-lock); border-radius:3px; display:inline-block; box-shadow:0 2px 4px rgba(0,0,0,0.2);"></div>';
+                    title = isArabic ? `طرد لـ ${ev.team.name}` : `Red Card for ${ev.team.name}`;
+                    desc = isArabic ? `اللاعب: <b>${ev.player.name}</b>` : `Player: <b>${ev.player.name}</b>`;
+                }
+
+                if (icon) {
+                    html += `
+                        <div class="event-row">
+                            <div class="event-minute">${ev.time.elapsed}'</div>
+                            <div class="event-icon">${icon}</div>
+                            <div class="event-details">
+                                <div class="event-title">${title}</div>
+                                <div class="event-subtitle">${desc}</div>
+                            </div>
+                            <img src="${ev.team.logo}" class="event-team-logo">
+                        </div>
+                    `;
+                }
+            }
+        });
+        
+        if (html === '') {
+            html = `<div style="padding:15px; text-align:center; color:var(--text-muted); font-weight:bold;">${isArabic ? 'لا توجد أهداف أو طرود حتى الآن.' : 'No goals or red cards yet.'}</div>`;
+        }
+        
+        container.innerHTML = `<div style="background:var(--bg-color); border-bottom:1px solid var(--border-color);">${html}</div>`;
+    }
+
+    async function fetchLineups(matchId) {
+        const container = document.getElementById('lineups-container');
+        const eventsContainer = document.getElementById('events-container');
+        const lang = isArabic ? 'ar' : 'en';
+        
+        container.innerHTML = `<div class="loading-msg"><i class="fa-solid fa-circle-notch fa-spin" style="font-size: 30px; margin-bottom: 15px; color: var(--primary-blue);"></i><br><span>${uiTexts[lang].loading}</span></div>`;
+        eventsContainer.innerHTML = `<div class="loading-msg"><i class="fa-solid fa-circle-notch fa-spin" style="font-size: 30px; margin-bottom: 15px; color: var(--primary-blue);"></i><br><span>${uiTexts[lang].loading}</span></div>`;
+
+        try {
+            const [lineupsRes, eventsRes] = await Promise.all([
+                fetch(`https://v3.football.api-sports.io/fixtures/lineups?fixture=${matchId}`, { method: 'GET', headers: { 'x-apisports-key': API_KEY, 'x-rapidapi-host': 'v3.football.api-sports.io' } }),
+                fetch(`https://v3.football.api-sports.io/fixtures/events?fixture=${matchId}`, { method: 'GET', headers: { 'x-apisports-key': API_KEY, 'x-rapidapi-host': 'v3.football.api-sports.io' } })
+            ]);
+            
+            const lineupsData = await lineupsRes.json();
+            const eventsData = await eventsRes.json();
+            
+            renderEventsView(eventsData.response);
+            
+            if (lineupsData.response && lineupsData.response.length > 0) {
+                const playerEventsMap = {};
+                
+                if (eventsData.response) {
+                    eventsData.response.forEach(ev => {
+                        const pid = ev.player.id;
+                        if (!pid) return;
+                        if (!playerEventsMap[pid]) playerEventsMap[pid] = { goals: 0, assists: 0, red: false, yellow: false, subIn: null, subOut: null };
+                        
+                        if (ev.type === 'Goal' && ev.detail !== 'Missed Penalty') playerEventsMap[pid].goals++;
+                        if (ev.type === 'Card') {
+                            if (ev.detail.includes('Red') || ev.detail === 'Second Yellow card') playerEventsMap[pid].red = true;
+                            if (ev.detail === 'Yellow Card') playerEventsMap[pid].yellow = true;
+                        }
+                        if (ev.type === 'subst') {
+                            playerEventsMap[pid].subIn = ev.time.elapsed;
+                            if (ev.assist && ev.assist.id) {
+                                const outId = ev.assist.id;
+                                if (!playerEventsMap[outId]) playerEventsMap[outId] = { goals: 0, assists: 0, red: false, yellow: false, subIn: null, subOut: null };
+                                playerEventsMap[outId].subOut = ev.time.elapsed;
+                            }
+                        }
+                        
+                        // حفظ الأسيست للاعب نفسه عشان يظهر أيقونته
+                        if (ev.type === 'Goal' && ev.assist && ev.assist.id) {
+                            const aid = ev.assist.id;
+                            if (!playerEventsMap[aid]) playerEventsMap[aid] = { goals: 0, assists: 0, red: false, yellow: false, subIn: null, subOut: null };
+                            playerEventsMap[aid].assists++;
+                        }
+                    });
+                }
+
+                window.currentMatchLineups = lineupsData.response;
+                window.currentMatchEventsMap = playerEventsMap;
+                
+                renderLineupsView(0);
+            } else {
+                container.innerHTML = `<div class="error-msg">${uiTexts[lang].noLineups}</div>`;
+            }
+        } catch (error) {
+            container.innerHTML = `<div class="error-msg">حدث خطأ في الاتصال. تأكد من الإنترنت.</div>`;
+            eventsContainer.innerHTML = `<div class="error-msg">حدث خطأ في الاتصال. تأكد من الإنترنت.</div>`;
+        }
+    }
+
+    function renderLineupsView(teamIndex) {
+        const container = document.getElementById('lineups-container');
+        const data = window.currentMatchLineups;
+        const playerEventsMap = window.currentMatchEventsMap;
+        if (!data || data.length === 0) return;
+
+        const teamData = data[teamIndex];
+        const lang = isArabic ? 'ar' : 'en';
+
+        let html = `
+            <div class="lineups-container-new">
+                <div class="team-toggle-bar">
+                    <button class="team-toggle-btn ${teamIndex === 0 ? 'active' : ''}" onclick="renderLineupsView(0)">
+                        <img src="${data[0].team.logo}"> ${t(data[0].team.name)}
+                    </button>
+                    <button class="team-toggle-btn ${teamIndex === 1 ? 'active' : ''}" onclick="renderLineupsView(1)">
+                        <img src="${data[1].team.logo}"> ${t(data[1].team.name)}
+                    </button>
+                </div>
+        `;
+
+        let pitchRows = [];
+        let hasGrid = false;
+        
+        if (teamData.startXI && teamData.startXI.length > 0) {
+            const rows = {};
+            teamData.startXI.forEach(item => {
+                const p = item.player;
+                if (p.grid) {
+                    hasGrid = true;
+                    const rowNum = p.grid.split(':')[0]; 
+                    const colNum = parseInt(p.grid.split(':')[1]);
+                    if(!rows[rowNum]) rows[rowNum] = [];
+                    rows[rowNum].push({ ...p, col: colNum });
+                }
+            });
+
+            if (hasGrid) {
+                const rowKeys = Object.keys(rows).sort((a,b) => parseInt(a) - parseInt(b));
+                rowKeys.reverse().forEach(key => {
+                    const rowPlayers = rows[key].sort((a,b) => a.col - b.col);
+                    let rowHtml = `<div class="pitch-row">`;
+                    rowPlayers.forEach(p => {
+                        let evInfo = playerEventsMap[p.id];
+                        let iconsHtml = '';
+                        if(evInfo) {
+                            if(evInfo.goals > 0) iconsHtml += `<div class="player-event-icon" style="top:-8px; right:-8px;">⚽</div>`;
+                            if(evInfo.red) iconsHtml += `<div class="player-event-icon" style="top:-8px; left:-8px; background:var(--red-lock); width:12px; height:15px; border-radius:2px;"></div>`;
+                            else if(evInfo.yellow) iconsHtml += `<div class="player-event-icon" style="top:-8px; left:-8px; background:#facc15; width:12px; height:15px; border-radius:2px;"></div>`;
+                        }
+
+                        rowHtml += `
+                            <div class="pitch-player">
+                                <div class="pitch-player-img-wrap">
+                                    ${iconsHtml}
+                                    <img class="pitch-player-img" src="https://media.api-sports.io/football/players/${p.id}.png" onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'">
+                                    <div class="pitch-player-num">${p.number || '-'}</div>
+                                </div>
+                                <div class="pitch-player-name">${p.name}</div>
+                            </div>
+                        `;
+                    });
+                    rowHtml += `</div>`;
+                    pitchRows.push(rowHtml);
+                });
+
+                html += `
+                    <div class="pitch-wrapper">
+                        <div class="pitch-center-circle"></div>
+                        <div class="pitch-center-line"></div>
+                        ${pitchRows.join('')}
+                    </div>
+                `;
+            } else {
+                html += `<div style="padding:15px; text-align:center; color:var(--text-muted); font-weight:bold; background: var(--bg-color); border-bottom: 1px solid var(--border-color);">${isArabic?'رسم الملعب غير متوفر':'Pitch view not available'}</div>`;
+            }
+        }
+
+        html += `<div class="sofa-list-section">`;
+
+        // حل مشكلة التشكيل الأساسي المخفي لو مفيش رسم ملعب (Grid)
+        if (teamData.startXI && teamData.startXI.length > 0 && !hasGrid) {
+            html += `<div class="sofa-list-header">${uiTexts[lang].startingXI}</div>`;
+            teamData.startXI.forEach(item => {
+                const p = item.player;
+                const evInfo = playerEventsMap[p.id];
+                
+                let subHtml = '';
+                let iconsHtml = '';
+                
+                if (evInfo) {
+                    if (evInfo.subOut) {
+                        subHtml = `<div class="sofa-list-sub"><span style="color:var(--red-lock);"><i class="fa-solid fa-arrow-right-from-bracket"></i> ${evInfo.subOut}'</span></div>`;
+                    }
+                    if(evInfo.goals > 0) iconsHtml += `<div class="player-event-icon" style="top:-5px; right:-5px;">⚽</div>`;
+                    if(evInfo.red) iconsHtml += `<div class="player-event-icon" style="top:-5px; left:-5px; background:var(--red-lock); width:12px; height:15px; border-radius:2px;"></div>`;
+                    else if(evInfo.yellow) iconsHtml += `<div class="player-event-icon" style="top:-5px; left:-5px; background:#facc15; width:12px; height:15px; border-radius:2px;"></div>`;
+                }
+
+                html += `
+                    <div class="sofa-list-item">
+                        <div class="sofa-list-img-box">
+                            ${iconsHtml}
+                            <img class="sofa-list-img" src="https://media.api-sports.io/football/players/${p.id}.png" onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'">
+                        </div>
+                        <div class="sofa-list-info">
+                            <div class="sofa-list-text-wrap">
+                                <span class="sofa-list-player-name">${p.name}</span>
+                                <span class="sofa-list-player-num">${p.number || ''}</span>
+                            </div>
+                            ${subHtml}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        if (teamData.coach && teamData.coach.id) {
+            html += `
+                <div class="sofa-list-header">${uiTexts[lang].coach}</div>
+                <div class="sofa-list-item">
+                    <div class="sofa-list-img-box">
+                        <img class="sofa-list-img" src="${teamData.coach.photo || `https://media.api-sports.io/football/coachs/${teamData.coach.id}.png`}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'">
+                    </div>
+                    <div class="sofa-list-info">
+                        <div class="sofa-list-text-wrap">
+                            <span class="sofa-list-player-name">${teamData.coach.name}</span>
+                        </div>
+                        <div class="sofa-list-sub" style="color:var(--primary-blue); font-weight:bold;">${isArabic ? 'المدرب' : 'Coach'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (teamData.substitutes && teamData.substitutes.length > 0) {
+            html += `<div class="sofa-list-header">${uiTexts[lang].substitutes}</div>`;
+            teamData.substitutes.forEach(item => {
+                const p = item.player;
+                const evInfo = playerEventsMap[p.id];
+                
+                let subHtml = '';
+                let iconsHtml = '';
+                
+                if (evInfo) {
+                    if (evInfo.subIn) {
+                        subHtml = `<div class="sofa-list-sub"><span style="color:var(--green-lock); font-weight:bold;"><i class="fa-solid fa-arrow-right-to-bracket"></i> ${evInfo.subIn}'</span></div>`;
+                    }
+                    if(evInfo.goals > 0) iconsHtml += `<div class="player-event-icon" style="top:-5px; right:-5px;">⚽</div>`;
+                    if(evInfo.red) iconsHtml += `<div class="player-event-icon" style="top:-5px; left:-5px; background:var(--red-lock); width:12px; height:15px; border-radius:2px;"></div>`;
+                    else if(evInfo.yellow) iconsHtml += `<div class="player-event-icon" style="top:-5px; left:-5px; background:#facc15; width:12px; height:15px; border-radius:2px;"></div>`;
+                }
+
+                html += `
+                    <div class="sofa-list-item">
+                        <div class="sofa-list-img-box">
+                            ${iconsHtml}
+                            <img class="sofa-list-img" src="https://media.api-sports.io/football/players/${p.id}.png" onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'">
+                        </div>
+                        <div class="sofa-list-info">
+                            <div class="sofa-list-text-wrap">
+                                <span class="sofa-list-player-name">${p.name}</span>
+                                <span class="sofa-list-player-num">${p.number || ''}</span>
+                            </div>
+                            ${subHtml}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        html += `</div></div>`;
+        container.innerHTML = html;
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.details-tab').forEach(t => t.classList.remove('active'));
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+        document.getElementById(`ui-tab-${tabId}`).classList.add('active');
+    }
+
+    function closeView() {
+        document.getElementById('match-details-view').style.display = 'none';
+        document.getElementById('saved-texts-view').style.display = 'none';
+        document.getElementById('meditation-view').style.display = 'none';
+        document.getElementById('settings-view').style.display = 'none';
+        document.getElementById('matches-list-view').style.display = 'block';
+    }
+
+    function openView(viewId) {
+        document.getElementById('matches-list-view').style.display = 'none';
+        document.getElementById(viewId).style.display = 'block';
+        
+        if (viewId === 'meditation-view') renderMeditationTracks();
+        if (viewId === 'settings-view') renderSettings();
+        if (viewId === 'saved-texts-view') renderSavedTextsContent();
+    }
+
+    function changeAppTheme(themeIndex) {
+        const theme = appThemes[themeIndex];
+        if(!theme) return;
+        
+        document.documentElement.style.setProperty('--bg-color', theme.bg);
+        document.documentElement.style.setProperty('--white', theme.white);
+        document.documentElement.style.setProperty('--primary-blue', theme.primary);
+        document.documentElement.style.setProperty('--text-dark', theme.text);
+        document.documentElement.style.setProperty('--text-muted', theme.muted);
+        document.documentElement.style.setProperty('--border-color', theme.border);
+        
+        localStorage.setItem('selectedTheme', themeIndex);
+    }
+
+    function renderSettings() {
+        const themeSelector = document.getElementById('app-theme-selector');
+        if (themeSelector.options.length === 0) {
+            appThemes.forEach((t, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.text = t.name;
+                themeSelector.appendChild(opt);
+            });
+            const savedTheme = localStorage.getItem('selectedTheme') || 0;
+            themeSelector.value = savedTheme;
+        }
+        renderServerLists();
+    }
+
+    function renderMeditationTracks() {
+        const container = document.getElementById('meditation-container');
+        if (container.innerHTML !== '') return;
+        
+        let html = '';
+        meditationTracks.forEach(track => {
+            html += `
+                <div class="meditation-card">
+                    <iframe src="https://www.youtube.com/embed/${track.id}" allowfullscreen></iframe>
+                    <div class="meditation-title">${track.title}</div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function handleCustomAudio(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64Audio = e.target.result;
+                localStorage.setItem('customNotificationSound', base64Audio);
+                document.getElementById('custom-notification-player').src = base64Audio;
+                alert(isArabic ? 'تم حفظ الصوت بنجاح! هيتم تشغيله مع الإشعارات.' : 'Audio saved successfully!');
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function renderServerLists() {
+        const htmlContainer = document.getElementById('html-list-container');
+        const urlContainer = document.getElementById('url-list-container');
+        
+        const hasHtmls = Object.keys(window.serverHtmlList || {}).length > 0;
+        const hasUrls = Object.keys(window.serverUrlList || {}).length > 0;
+        
+        htmlContainer.innerHTML = hasHtmls ? '<p style="color:var(--green-lock); font-size:13px; font-weight:bold;">تم تحميل الملفات بنجاح.</p>' : '<p style="color:var(--text-muted); font-size:12px;">لا توجد ملفات مرفوعة حالياً.</p>';
+        urlContainer.innerHTML = hasUrls ? '<p style="color:var(--green-lock); font-size:13px; font-weight:bold;">تم تحميل الروابط بنجاح.</p>' : '<p style="color:var(--text-muted); font-size:12px;">لا توجد روابط محفوظة حالياً.</p>';
+    }
+
+    function renderSavedTextsContent() {
+        const container = document.getElementById('saved-texts-content');
+        const lang = isArabic ? 'ar' : 'en';
+        container.innerHTML = `<p style="text-align:center; color:var(--text-muted); padding:20px; font-weight:bold;">${uiTexts[lang].noCustomTexts}</p>`;
+    }
+
+    function handleHtmlFile(event) { 
+        console.log("هنا هيتم إضافة كود رفع ملف HTML للفايربيز"); 
+    }
+
+    function saveCustomUrl() { 
+        const url = document.getElementById('custom-url-input').value;
+        if(url) {
+            console.log("هنا هيتم إضافة كود حفظ الرابط: " + url); 
+            document.getElementById('custom-url-input').value = '';
+        }
+    }
+
+    function openAllHtmls() { 
+        alert(isArabic ? 'لا توجد ملفات لفتحها حالياً.' : 'No files to open.'); 
+    }
+
+    function openAllUrls() { 
+        alert(isArabic ? 'لا توجد روابط لفتحها حالياً.' : 'No links to open.'); 
+    }
+
+    window.onload = () => {
+        const savedLang = localStorage.getItem('lang');
+        if (savedLang) { isArabic = (savedLang === 'ar'); }
+        
+        const savedTheme = localStorage.getItem('selectedTheme');
+        if (savedTheme) { changeAppTheme(savedTheme); }
+        
+        updateUI();
+        initDatePicker();
+        fetchMatches();
+    };
+
+</script>
+</body>
+</html>
